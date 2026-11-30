@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { ProjectPhoto } from "@/interfaces";
 import { photoFileUrl } from "@/lib/api/photos";
 import { formatDate } from "@/lib/format";
+import { PhotoImage } from "./PhotoImage";
 
 // A horizontal swipe at least this long (px) moves to the next/previous photo.
 const SWIPE_DISTANCE = 50;
@@ -112,12 +113,12 @@ export function PhotoLightbox({
         </button>
       )}
 
-      {/* Served by our API (auth-checked), so not next/image. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
+      <PhotoImage
+        key={photo.id}
         src={photoFileUrl(photo.project_id, photo.id)}
         alt={photo.description ?? "Site photo"}
         className="max-h-[85vh] max-w-[90vw] rounded-md object-contain"
+        fallbackClassName="aspect-[4/3] w-[min(90vw,40rem)] rounded-md bg-white/10 text-white/80"
         onClick={(e) => e.stopPropagation()}
       />
 

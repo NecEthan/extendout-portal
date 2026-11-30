@@ -6,6 +6,8 @@ from unittest.mock import patch
 from sqlalchemy import select, update
 
 from app.models.base import DocumentVersion
+from app.services.documents import DOCUMENT_FILE_MISSING_DETAIL
+from app.services.storage import FileMissingError
 from tests.fixtures.auth import TEST_PROJECT_ID
 from tests.helpers.files import DOCX_CT, make_docx, with_macros
 
@@ -116,6 +118,21 @@ async def test_storage_down_returns_503(auth_client, db):
         response = await auth_client.get(f"/documents/{doc_id}/download")
 
     assert response.status_code == 503
+
+
+async def test_file_missing_from_storage_returns_404(auth_client, db):
+    """A file deleted from the bucket directly isn't a storage outage."""
+    doc_id = await _upload(auth_client)
+    await _activate(db, doc_id)
+
+    with patch(
+        "app.services.storage.download_bytes",
+        side_effect=FileMissingError("documents/x"),
+    ):
+        response = await auth_client.get(f"/documents/{doc_id}/download")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == DOCUMENT_FILE_MISSING_DETAIL
 
 
 async def test_non_member_gets_404(auth_client, admin_client, db, make_project):

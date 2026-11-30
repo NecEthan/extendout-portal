@@ -8,6 +8,7 @@ import structlog
 from arq import Retry
 
 from app.config import settings
+from app.services.storage import FileMissingError
 from app.workers.constants import RETRY_DELAYS
 from app.workers.failure import persist_failure, reset_job_for_retry
 
@@ -16,6 +17,7 @@ _NON_RETRYABLE = (
     ValueError,  # unsupported content type from extract_text
     openai.AuthenticationError,  # bad API key
     openai.BadRequestError,  # malformed request (e.g. input too large)
+    FileMissingError,  # the uploaded file isn't in storage any more
 )
 
 logger = structlog.get_logger(__name__)

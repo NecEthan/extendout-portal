@@ -9,6 +9,8 @@ from PIL import Image
 from sqlalchemy import delete, select, update
 
 from app.models.base import ProjectPhoto, User
+from app.services.documents import PHOTO_FILE_MISSING_DETAIL
+from app.services.storage import FileMissingError
 from tests.fixtures.auth import TEST_PROJECT_ID, UNKNOWN_PROJECT_ID
 
 
@@ -153,6 +155,35 @@ async def test_non_member_cannot_list(auth_client, make_project):
     outsider = await make_project(member=None)
     response = await auth_client.get(f"/projects/{outsider}/photos")
     assert response.status_code == 403
+
+
+async def test_photo_file_missing_from_storage_returns_404(auth_client):
+    """A file deleted from the bucket directly isn't a storage outage."""
+    uploaded, _ = await _upload(auth_client)
+    photo_id = uploaded.json()["id"]
+
+    with patch(
+        "app.services.storage.download_bytes",
+        side_effect=FileMissingError("photos/x"),
+    ):
+        response = await auth_client.get(
+            f"/projects/{TEST_PROJECT_ID}/photos/{photo_id}/file"
+        )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == PHOTO_FILE_MISSING_DETAIL
+
+
+async def test_photo_storage_down_returns_503(auth_client):
+    uploaded, _ = await _upload(auth_client)
+    photo_id = uploaded.json()["id"]
+
+    with patch("app.services.storage.download_bytes", side_effect=OSError("down")):
+        response = await auth_client.get(
+            f"/projects/{TEST_PROJECT_ID}/photos/{photo_id}/file"
+        )
+
+    assert response.status_code == 503
 
 
 async def test_get_photo_file(auth_client):

@@ -8,6 +8,7 @@ import { useDeletePhoto, useProjectPhotos } from "@/hooks/usePhotos";
 import { photoFileUrl } from "@/lib/api/photos";
 import { getErrorMessage } from "@/lib/errorMessage";
 import { formatDate } from "@/lib/format";
+import { PhotoImage } from "./PhotoImage";
 import { PhotoLightbox } from "./PhotoLightbox";
 import { PhotoUploadForm } from "./PhotoUploadForm";
 
@@ -50,9 +51,8 @@ export function PhotosTab({ projectId }: { projectId: number }) {
               className="cursor-zoom-in"
               onClick={() => setPreviewIndex(i)}
             >
-              {/* Served by our API (auth-checked), so not next/image. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <PhotoImage
+                key={photo.id}
                 src={photoFileUrl(projectId, photo.id)}
                 alt={photo.description ?? "Site photo"}
                 loading="lazy"

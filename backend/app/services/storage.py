@@ -14,6 +14,14 @@ from app.config import settings
 
 _client_instance: Minio | None = None
 
+# S3 error codes meaning "no file under this key".
+_MISSING_CODES = frozenset({"NoSuchKey", "NoSuchObject"})
+
+
+class FileMissingError(Exception):
+    """The bucket has no file under this key, e.g. it was deleted in the
+    bucket directly rather than through the app. Storage itself is working."""
+
 
 def make_client(
     endpoint: str,
@@ -67,7 +75,14 @@ def upload_bytes(key: str, data: bytes, content_type: str) -> None:
 
 
 def download_bytes(key: str) -> bytes:
-    response = _client().get_object(settings.storage_bucket, key)
+    """Raises FileMissingError if there's no such file; any other error means
+    storage couldn't be reached or refused the request."""
+    try:
+        response = _client().get_object(settings.storage_bucket, key)
+    except S3Error as exc:
+        if exc.code in _MISSING_CODES:
+            raise FileMissingError(key) from exc
+        raise
     try:
         return response.read()
     finally:

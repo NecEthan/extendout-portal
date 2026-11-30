@@ -15,6 +15,10 @@ DUPLICATE_CONTENT_DETAIL = "Document with identical content already exists"
 STORAGE_UNAVAILABLE_DETAIL = (
     "File storage is temporarily unavailable. Please try again in a few minutes."
 )
+DOCUMENT_FILE_MISSING_DETAIL = (
+    "This document's file no longer exists. Upload it again as a new version."
+)
+PHOTO_FILE_MISSING_DETAIL = "This photo's file no longer exists."
 
 _PDF = "application/pdf"
 _DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

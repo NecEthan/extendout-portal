@@ -13,6 +13,7 @@ from app.models.base import Document, DocumentVersion, User
 from app.services import storage
 from app.services.documents import (
     ALLOWED_CONTENT_TYPES,
+    DOCUMENT_FILE_MISSING_DETAIL,
     STORAGE_UNAVAILABLE_DETAIL,
     detect_content_type,
 )
@@ -72,6 +73,11 @@ async def load_active_file(
         content = await loop.run_in_executor(
             None, storage.download_bytes, version.storage_key
         )
+    except storage.FileMissingError as exc:
+        logger.error("document_file_missing", version_id=str(version.id))
+        raise HTTPException(
+            status_code=404, detail=DOCUMENT_FILE_MISSING_DETAIL
+        ) from exc
     except Exception as exc:
         logger.exception("document_file_load_failed", version_id=str(version.id))
         raise HTTPException(status_code=503, detail=STORAGE_UNAVAILABLE_DETAIL) from exc

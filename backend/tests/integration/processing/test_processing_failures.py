@@ -7,6 +7,7 @@ from arq import Retry
 from sqlalchemy import select
 
 from app.models.base import DocumentVersion, ProcessingJob
+from app.services.storage import FileMissingError
 from app.workers.constants import MAX_TRIES
 from app.workers.main import process_document
 from tests.helpers.processing import DOC_TEXT, get_version, run_worker, upload_doc
@@ -77,3 +78,20 @@ async def test_process_document_permanent_failure(auth_client, db):
     job = result.scalar_one()
     assert job.status == "FAILED"
     assert "disk full" in job.last_error
+
+
+async def test_missing_file_fails_without_retrying(auth_client, db):
+    """A file that's gone from storage won't come back: FAILED on attempt 1."""
+    doc_id = await upload_doc(auth_client, "Missing File Doc", DOC_TEXT, "policy.docx")
+    version_id = (await get_version(db, doc_id)).id
+
+    with patch(
+        "app.workers.main.storage.download_bytes",
+        side_effect=FileMissingError("documents/x"),
+    ):
+        with pytest.raises(FileMissingError):
+            await process_document({"job_try": 1}, str(version_id))
+
+    db.expire_all()
+    version = await db.get(DocumentVersion, version_id)
+    assert version.status == "FAILED"

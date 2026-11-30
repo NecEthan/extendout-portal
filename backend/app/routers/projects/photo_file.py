@@ -16,7 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.dependencies import get_current_user, get_db
 from app.models.base import ProjectPhoto, User
 from app.services import storage
-from app.services.documents import STORAGE_UNAVAILABLE_DETAIL
+from app.services.documents import (
+    PHOTO_FILE_MISSING_DETAIL,
+    STORAGE_UNAVAILABLE_DETAIL,
+)
 from app.services.permissions import ensure_project_access
 
 router = APIRouter(tags=["photos"])
@@ -40,6 +43,9 @@ async def get_photo_file(
         content = await loop.run_in_executor(
             None, storage.download_bytes, photo.storage_key
         )
+    except storage.FileMissingError as exc:
+        logger.error("photo_file_missing", photo_id=str(photo_id))
+        raise HTTPException(status_code=404, detail=PHOTO_FILE_MISSING_DETAIL) from exc
     except Exception as exc:
         logger.exception("photo_storage_download_failed", photo_id=str(photo_id))
         raise HTTPException(status_code=503, detail=STORAGE_UNAVAILABLE_DETAIL) from exc
