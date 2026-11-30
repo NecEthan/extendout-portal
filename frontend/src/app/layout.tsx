@@ -1,13 +1,21 @@
 import "./globals.css";
 import type { Metadata } from "next";
-import { Inter, Montserrat } from "next/font/google";
+import localFont from "next/font/local";
 import { cn } from "@/lib/utils";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-const montserrat = Montserrat({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+// Self-hosted (Latin subset, variable weight; both SIL Open Font License)
+// rather than next/font/google, which downloads the fonts during the build:
+// Google's responses sometimes break the build ("next/font/google queries
+// have exactly one entry"), failing CI and Railway deploys.
+const inter = localFont({
+  src: "./fonts/inter-latin.woff2",
+  weight: "100 900",
+  variable: "--font-sans",
+});
+const montserrat = localFont({
+  src: "./fonts/montserrat-latin.woff2",
+  weight: "500 700",
   variable: "--font-montserrat",
 });
 
