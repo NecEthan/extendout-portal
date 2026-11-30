@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     storage_region: str = ""
     storage_virtual_style: bool = False
 
-    # Nightly bucket backup (app/backup_bucket.py), run as a Railway cron
+    # Hourly bucket backup (app/backup_bucket.py), run as a Railway cron
     # service. In production the backup is a second Railway bucket; any S3
     # bucket works (e.g. Cloudflare R2, to survive losing the Railway account).
     backup_storage_endpoint: str = ""

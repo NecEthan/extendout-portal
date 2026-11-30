@@ -1,4 +1,4 @@
-"""Unit tests for the nightly bucket backup, against in-memory fake buckets."""
+"""Unit tests for the hourly bucket backup, against in-memory fake buckets."""
 
 import io
 import json

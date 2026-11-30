@@ -1,7 +1,8 @@
-"""Nightly backup of the file bucket to a second bucket.
+"""Hourly backup of the file bucket to a second bucket.
 
 Railway Storage Buckets have no versioning or backups, so a deleted file or a
-lost bucket would otherwise be gone for good. Run as a Railway cron service:
+lost bucket would otherwise be gone for good. Run as a Railway cron service
+every hour (schedule `0 * * * *`):
 
     uv run python -m app.backup_bucket
 
