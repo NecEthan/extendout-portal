@@ -146,7 +146,8 @@ async def test_delete_document(auth_client, db):
         )
     doc_id = upload.json()["id"]
 
-    response = await auth_client.delete(f"/documents/{doc_id}")
+    with patch("app.services.storage.delete_object"):
+        response = await auth_client.delete(f"/documents/{doc_id}")
     assert response.status_code == 204
 
     db.expire_all()

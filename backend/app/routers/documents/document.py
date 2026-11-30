@@ -1,5 +1,7 @@
+import asyncio
 import uuid
 
+import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,9 +20,11 @@ from app.schemas.documents import (
     DocumentResponse,
     DocumentUpdateRequest,
 )
+from app.services import storage
 from app.services.permissions import document_access_filters
 
 router = APIRouter(tags=["documents"])
+logger = structlog.get_logger(__name__)
 
 
 @router.get("/{document_id}", response_model=DocumentDetailResponse)
@@ -83,6 +87,18 @@ async def delete_document(
     version_ids_stmt = select(DocumentVersion.id).where(
         DocumentVersion.document_id == document_id
     )
+    # Every version's file, removed from storage once the rows are gone.
+    storage_keys = (
+        (
+            await db.execute(
+                select(DocumentVersion.storage_key).where(
+                    DocumentVersion.document_id == document_id
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
 
     # Delete children in FK-dependency order before deleting parent rows.
 
@@ -109,4 +125,20 @@ async def delete_document(
     await db.execute(delete(Document).where(Document.id == document_id))
 
     await db.commit()
+
+    # Best effort, after the commit: a file left behind is only wasted space
+    # (nothing points to it any more); deleting first could leave rows
+    # pointing at missing files if the commit failed. The hourly backup keeps
+    # its copies for BACKUP_KEEP_DELETED_DAYS (app/backup_bucket.py).
+    loop = asyncio.get_running_loop()
+    for key in storage_keys:
+        try:
+            await loop.run_in_executor(None, storage.delete_object, key)
+        except Exception:
+            logger.warning(
+                "document_file_delete_failed", storage_key=key, exc_info=True
+            )
+    logger.info(
+        "document_deleted", document_id=str(document_id), files=len(storage_keys)
+    )
     return Response(status_code=204)

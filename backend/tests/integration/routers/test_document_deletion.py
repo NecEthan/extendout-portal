@@ -5,11 +5,13 @@ Verifies that DELETE /documents/:id:
   - removes all DocumentChunks
   - cancels non-terminal ProcessingJobs
   - makes the document unreachable via all other endpoints
+  - removes every version's file from storage (best effort)
 """
 
 import uuid
 from unittest.mock import patch
 
+import pytest
 from sqlalchemy import select, update
 
 from app.models.base import (
@@ -20,6 +22,13 @@ from app.models.base import (
 )
 from tests.fixtures.auth import TEST_PROJECT_ID
 from tests.helpers.files import docx_upload
+
+
+@pytest.fixture(autouse=True)
+def storage_delete():
+    """Stands in for storage deletes, so no test here touches a real bucket."""
+    with patch("app.services.storage.delete_object") as delete_object:
+        yield delete_object
 
 
 def _docx_file(name: str = "test.docx") -> dict:
@@ -269,3 +278,62 @@ async def test_delete_removes_all_versions_and_chunks(auth_client, db):
             select(DocumentChunk).where(DocumentChunk.document_version_id == vid)
         )
         assert result.scalars().all() == []
+
+
+# ── Files in storage ──────────────────────────────────────────────────────────
+
+
+async def _version_keys(db, doc_id: str) -> set[str]:
+    result = await db.execute(
+        select(DocumentVersion.storage_key).where(
+            DocumentVersion.document_id == uuid.UUID(doc_id)
+        )
+    )
+    return set(result.scalars().all())
+
+
+async def test_delete_removes_every_versions_file(auth_client, db, storage_delete):
+    doc_id = await _upload(auth_client)
+    with patch("app.services.storage.upload_bytes"):
+        r = await auth_client.post(
+            f"/documents/{doc_id}/versions",
+            files=docx_upload("v2.docx", "Hello ExtendOut Portal, version two"),
+        )
+    assert r.status_code == 202
+    keys = await _version_keys(db, doc_id)
+    assert len(keys) == 2
+
+    r = await auth_client.delete(f"/documents/{doc_id}")
+
+    assert r.status_code == 204
+    assert {c.args[0] for c in storage_delete.call_args_list} == keys
+
+
+async def test_delete_leaves_other_documents_files(auth_client, db, storage_delete):
+    kept = await _upload(auth_client, title="Kept")
+    with patch("app.services.storage.upload_bytes"):
+        r = await auth_client.post(
+            "/documents",
+            files=docx_upload("doomed.docx", "Different content, not a duplicate"),
+            data={"title": "Doomed", "project_id": TEST_PROJECT_ID},
+        )
+    assert r.status_code == 202
+    doomed = r.json()["id"]
+    kept_keys = await _version_keys(db, kept)
+
+    await auth_client.delete(f"/documents/{doomed}")
+
+    deleted = {c.args[0] for c in storage_delete.call_args_list}
+    assert deleted and not deleted & kept_keys
+
+
+async def test_delete_succeeds_when_storage_is_down(auth_client, db, storage_delete):
+    """The document is gone even if its file can't be removed right now."""
+    doc_id = await _upload(auth_client)
+    storage_delete.side_effect = RuntimeError("storage down")
+
+    r = await auth_client.delete(f"/documents/{doc_id}")
+
+    assert r.status_code == 204
+    db.expire_all()
+    assert await db.get(Document, uuid.UUID(doc_id)) is None

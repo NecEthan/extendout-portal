@@ -91,7 +91,7 @@ Files (documents, photos) go through `app/services/storage.py` (`upload_bytes`, 
 
 ### Document upload flow (transactional outbox pattern)
 
-`POST /documents` in `app/routers/documents/list.py`. The `documents/` router is a package with one file per `apiRoutes.documents.*` key: `list.py` (list/upload), `document.py` (get/patch/delete by id), `download.py` (original file download), `preview.py` (in-app preview and PDF page images), `versions.py` (version history/upload), `version.py` (one version), `activate_version.py` (re-activate a version), combined in `__init__.py` via `router.routes.extend()`.
+`POST /documents` in `app/routers/documents/list.py`. The `documents/` router is a package with one file per `apiRoutes.documents.*` key: `list.py` (list/upload), `document.py` (get/patch/delete by id; delete also removes every version's file from storage after the commit, best effort, like project and photo deletes), `download.py` (original file download), `preview.py` (in-app preview and PDF page images), `versions.py` (version history/upload), `version.py` (one version), `activate_version.py` (re-activate a version), combined in `__init__.py` via `router.routes.extend()`.
 
 1. Check project access (`ensure_project_access`) — `project_id` is required; 404 unknown project, 403 if a non-admin isn't a member.
 2. Validate file type by content (allowed: pdf, docx, xlsx — docx/xlsx told apart by their zip contents; macro-enabled files, i.e. any zip containing `vbaProject.bin`, are rejected as unsupported).
