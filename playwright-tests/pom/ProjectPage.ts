@@ -61,8 +61,13 @@ export class ProjectPage {
 
   async deleteDocument(title: string) {
     await this.documentRow(title)
-      .getByRole("button", { name: "Delete" })
+      .getByRole("button", { name: `Delete ${title}` })
       .click();
+    const confirm = this.page.getByRole("alertdialog", {
+      name: `Delete “${title}”?`,
+    });
+    await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(confirm).toBeHidden();
   }
 
   async openVersions(title: string) {
@@ -103,9 +108,13 @@ export class ProjectPage {
   }
 
   async deletePhoto(description: string) {
-    this.page.once("dialog", (dialog) => dialog.accept());
     await this.page
       .getByRole("button", { name: `Delete ${description}` })
       .click();
+    const confirm = this.page.getByRole("alertdialog", {
+      name: "Delete this photo?",
+    });
+    await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(confirm).toBeHidden();
   }
 }

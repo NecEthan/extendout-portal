@@ -6,7 +6,7 @@ import { Download, Eye } from "lucide-react";
 import type { Document } from "@/interfaces";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { ErrorAlert } from "@/components/ui/error-alert";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DocumentPreview } from "@/components/documents/DocumentPreview";
 import { useDeleteDocument } from "@/hooks/useDocuments";
 import { documentDownloadUrl } from "@/lib/api/documents";
@@ -21,6 +21,8 @@ interface DocumentListProps {
 export function DocumentList({ documents }: DocumentListProps) {
   const deleteDocument = useDeleteDocument();
   const [previewing, setPreviewing] = useState<Document | null>(null);
+  // The document waiting for "Are you sure?" on Delete.
+  const [deleting, setDeleting] = useState<Document | null>(null);
 
   if (documents.length === 0) {
     return (
@@ -28,11 +30,15 @@ export function DocumentList({ documents }: DocumentListProps) {
     );
   }
 
-  const error = getErrorMessage(deleteDocument, "Delete failed");
+  const deleteError = getErrorMessage(deleteDocument, "Couldn't delete it");
+
+  function closeDeleteDialog() {
+    setDeleting(null);
+    deleteDocument.reset();
+  }
 
   return (
     <div className="flex flex-col gap-3">
-      <ErrorAlert message={error} />
       {documents.map((doc) => (
         <div
           key={doc.id}
@@ -92,16 +98,31 @@ export function DocumentList({ documents }: DocumentListProps) {
             <Button
               variant="destructive"
               size="sm"
-              disabled={
-                deleteDocument.isPending && deleteDocument.variables === doc.id
-              }
-              onClick={() => deleteDocument.mutate(doc.id)}
+              aria-label={`Delete ${doc.title}`}
+              onClick={() => {
+                deleteDocument.reset();
+                setDeleting(doc);
+              }}
             >
               Delete
             </Button>
           </div>
         </div>
       ))}
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && closeDeleteDialog()}
+        title={`Delete “${deleting?.title}”?`}
+        description="The document and all its versions will be deleted for everyone on this project. This can't be undone."
+        confirmLabel="Delete"
+        pendingLabel="Deleting…"
+        pending={deleteDocument.isPending}
+        error={deleteError}
+        onConfirm={() =>
+          deleting &&
+          deleteDocument.mutate(deleting.id, { onSuccess: closeDeleteDialog })
+        }
+      />
       {previewing && (
         <DocumentPreview
           documentId={previewing.id}

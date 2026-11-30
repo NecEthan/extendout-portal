@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorAlert } from "@/components/ui/error-alert";
 import { useDeletePhoto, useProjectPhotos } from "@/hooks/usePhotos";
+import type { ProjectPhoto } from "@/interfaces";
 import { photoFileUrl } from "@/lib/api/photos";
 import { getErrorMessage } from "@/lib/errorMessage";
 import { formatDate } from "@/lib/format";
@@ -16,14 +18,13 @@ export function PhotosTab({ projectId }: { projectId: number }) {
   const photos = useProjectPhotos(projectId);
   const deletePhoto = useDeletePhoto(projectId);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
-  const error =
-    getErrorMessage(photos, "Failed to load photos") ??
-    getErrorMessage(deletePhoto, "Couldn't delete the photo");
+  // The photo waiting for "Are you sure?" on Delete.
+  const [deleting, setDeleting] = useState<ProjectPhoto | null>(null);
+  const error = getErrorMessage(photos, "Failed to load photos");
 
-  function handleDelete(photoId: string) {
-    if (window.confirm("Delete this photo? This can't be undone.")) {
-      deletePhoto.mutate(photoId);
-    }
+  function closeDeleteDialog() {
+    setDeleting(null);
+    deletePhoto.reset();
   }
 
   return (
@@ -76,15 +77,12 @@ export function PhotosTab({ projectId }: { projectId: number }) {
                     aria-label={`Delete ${photo.description ?? "photo"}`}
                     title="Delete photo"
                     className="-m-1 shrink-0 rounded-sm p-2 text-muted-foreground md:m-0 md:p-1 hover:text-destructive disabled:opacity-50"
-                    disabled={deletePhoto.isPending}
-                    onClick={() => handleDelete(photo.id)}
+                    onClick={() => {
+                      deletePhoto.reset();
+                      setDeleting(photo);
+                    }}
                   >
-                    {deletePhoto.isPending &&
-                    deletePhoto.variables === photo.id ? (
-                      <Loader2 size={14} className="animate-spin" />
-                    ) : (
-                      <Trash2 size={14} />
-                    )}
+                    <Trash2 size={14} />
                   </button>
                 )}
               </div>
@@ -92,6 +90,25 @@ export function PhotosTab({ projectId }: { projectId: number }) {
           </figure>
         ))}
       </div>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && closeDeleteDialog()}
+        title="Delete this photo?"
+        description={
+          deleting?.description
+            ? `“${deleting.description}” will be deleted for everyone on this project. This can't be undone.`
+            : "The photo will be deleted for everyone on this project. This can't be undone."
+        }
+        confirmLabel="Delete"
+        pendingLabel="Deleting…"
+        pending={deletePhoto.isPending}
+        error={getErrorMessage(deletePhoto, "Couldn't delete the photo")}
+        onConfirm={() =>
+          deleting &&
+          deletePhoto.mutate(deleting.id, { onSuccess: closeDeleteDialog })
+        }
+      />
 
       {previewIndex !== null && photos.data && (
         <PhotoLightbox

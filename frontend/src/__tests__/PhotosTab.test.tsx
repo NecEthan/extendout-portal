@@ -51,32 +51,34 @@ describe("PhotosTab delete", () => {
     ).toBeNull();
   });
 
-  it("asks for confirmation and does nothing if cancelled", async () => {
-    const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
-    renderTab();
+  async function openConfirm() {
     fireEvent.click(
       await screen.findByRole("button", { name: "Delete My beam" })
     );
+    return screen.findByRole("alertdialog", { name: "Delete this photo?" });
+  }
 
-    expect(confirm).toHaveBeenCalled();
+  it("asks for confirmation and does nothing if cancelled", async () => {
+    renderTab();
+    const dialog = await openConfirm();
+    expect(dialog).toHaveTextContent("“My beam” will be deleted");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(lastRequest().method).toBe("get"); // no DELETE sent
-    confirm.mockRestore();
   });
 
   it("deletes after confirmation", async () => {
-    const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
     renderTab();
-    const button = await screen.findByRole("button", {
-      name: "Delete My beam",
-    });
+    await openConfirm();
 
     respond(204); // the DELETE
     respond(200, [photo("theirs", "Their roof", false)]); // the refetch
-    fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
     await waitFor(() =>
       expect(screen.queryByRole("img", { name: "My beam" })).toBeNull()
     );
-    confirm.mockRestore();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 });
