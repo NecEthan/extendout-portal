@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { PhotoLightbox } from "@/app/(protected)/projects/[id]/components/PhotoLightbox";
+import { PhotoLightbox } from "@/components/photos/PhotoLightbox";
 import type { ProjectPhoto } from "@/interfaces";
 
 const photos: ProjectPhoto[] = ["Beam in", "Roof on", "Plastered"].map(

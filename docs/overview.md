@@ -66,10 +66,8 @@ The portal is being built out in stages. These features use **real data** from t
 - Documents, versions and processing status
 - AI search
 - Team and project membership
-
-These screens currently show **sample data** (from `frontend/src/mocks/`) while the features are built:
-
-- Client view: Overview and Progress Photos
+- Site photos
+- Client view: Overview (each of the user's projects, with quick links and the latest photos) and Progress Photos (each project's photos as a timeline by day)
 
 ## Example journey
 

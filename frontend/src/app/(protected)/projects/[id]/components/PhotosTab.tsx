@@ -10,8 +10,8 @@ import type { ProjectPhoto } from "@/interfaces";
 import { photoFileUrl } from "@/lib/api/photos";
 import { getErrorMessage } from "@/lib/errorMessage";
 import { formatDate } from "@/lib/format";
-import { PhotoImage } from "./PhotoImage";
-import { PhotoLightbox } from "./PhotoLightbox";
+import { PhotoImage } from "@/components/photos/PhotoImage";
+import { PhotoLightbox } from "@/components/photos/PhotoLightbox";
 import { PhotoUploadForm } from "./PhotoUploadForm";
 
 export function PhotosTab({ projectId }: { projectId: number }) {

@@ -47,3 +47,27 @@ export function lastRequest(): InternalAxiosRequestConfig {
   if (calls.length === 0) throw new Error("No request was sent");
   return calls[calls.length - 1][0];
 }
+
+/** Answers every request by its URL, for pages that send several requests at
+ * once (so their order isn't fixed). URLs not listed get a 404. */
+export function respondByUrl(routes: Record<string, unknown>): void {
+  adapter.mockImplementation(async (config) => {
+    const url = config.url ?? "";
+    const found = url in routes;
+    const response: AxiosResponse = {
+      data: found ? routes[url] : { detail: "Not found" },
+      status: found ? 200 : 404,
+      statusText: "",
+      headers: {},
+      config,
+    };
+    if (found) return response;
+    throw new AxiosError(
+      `Request failed with status code 404`,
+      AxiosError.ERR_BAD_REQUEST,
+      config,
+      null,
+      response
+    );
+  });
+}
