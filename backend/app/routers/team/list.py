@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import get_db, require_admin
 from app.models.base import User
+from app.models.project import Project, ProjectMember
 from app.schemas.auth import UserRole
 from app.schemas.team import (
     CreateTeamMemberRequest,
@@ -81,20 +82,41 @@ async def create_team_member(
 ) -> TeamMemberResponse:
     """Admin creates an account. There is no public sign-up, and no password:
     they log in with a code emailed to them."""
-    request.state.audit_details = {"email": body.email, "role": body.role}
+    # Admins can access every project, so memberships don't apply to them.
+    project_ids = [] if body.role == "admin" else body.project_ids
+    request.state.audit_details = {
+        "email": body.email,
+        "role": body.role,
+        "project_ids": project_ids,
+    }
     # body.email is already trimmed and lowercased by the schema.
     existing = await db.scalar(
         select(User.id).where(func.lower(User.email) == body.email)
     )
     if existing is not None:
         raise HTTPException(status_code=409, detail="Email already registered")
+    if project_ids:
+        found = (
+            await db.scalars(select(Project.id).where(Project.id.in_(project_ids)))
+        ).all()
+        if len(found) != len(project_ids):
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "One of the chosen projects no longer exists. "
+                    "Reload and try again."
+                ),
+            )
     user = User(
         email=body.email,
         name=(body.name or "").strip() or None,
         role=body.role,
     )
     db.add(user)
+    await db.flush()
+    # Account and memberships are saved together: all or nothing.
+    db.add_all(ProjectMember(project_id=pid, user_id=user.id) for pid in project_ids)
     await db.commit()
     await db.refresh(user)
     request.state.audit_details["user_id"] = str(user.id)
-    return to_team_member_response(user, [])
+    return to_team_member_response(user, project_ids)

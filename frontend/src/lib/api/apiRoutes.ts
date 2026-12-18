@@ -42,4 +42,9 @@ export const apiRoutes = {
   },
 
   query: "/query",
+
+  /** Local development only (the backend's EMAIL_BACKEND=outbox). */
+  dev: {
+    outbox: (email: string) => `/dev/outbox/${enc(email)}`,
+  },
 };

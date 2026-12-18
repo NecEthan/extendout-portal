@@ -33,3 +33,18 @@ export async function getUser(): Promise<User> {
   const { data } = await api.get<User>(apiRoutes.auth.user);
   return data;
 }
+
+/** Local development only: the last login code "sent" to this email, read
+ * from the backend's dev outbox. Null if there isn't one, or the backend
+ * sends real emails (then the route doesn't exist). */
+export async function getDevLoginCode(email: string): Promise<string | null> {
+  try {
+    const { data } = await api.get<{ code: string }>(
+      apiRoutes.dev.outbox(email)
+    );
+    return data.code;
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
+  }
+}

@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ErrorAlert } from "@/components/ui/error-alert";
+import { DevLoginCode } from "./DevLoginCode";
 import { useRequestCode, useUser, useVerifyCode } from "@/hooks/useUser";
 import { getErrorMessage } from "@/lib/errorMessage";
 import { INPUT_LIMITS } from "@/lib/inputLimits";
@@ -27,6 +28,8 @@ export function AuthForm() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [resent, setResent] = useState(false);
+  // Goes up on every code sent, so the local dev code box refetches.
+  const [codeRequests, setCodeRequests] = useState(0);
   const requestCode = useRequestCode();
   const verifyCode = useVerifyCode();
   const currentUser = useUser();
@@ -40,6 +43,7 @@ export function AuthForm() {
       onSuccess: () => {
         setStep("code");
         setCode("");
+        setCodeRequests((n) => n + 1);
       },
     });
   }
@@ -50,6 +54,7 @@ export function AuthForm() {
       onSuccess: () => {
         setCode("");
         setResent(true);
+        setCodeRequests((n) => n + 1);
       },
     });
   }
@@ -175,6 +180,12 @@ export function AuthForm() {
                     New code sent. Use the latest email.
                   </p>
                 )}
+                <DevLoginCode
+                  key={codeRequests}
+                  email={email.trim()}
+                  requestCount={codeRequests}
+                  onUse={setCode}
+                />
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="code">Code</Label>
                   <Input

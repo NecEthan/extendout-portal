@@ -145,6 +145,10 @@ services:
       # NEXT_PUBLIC_API_URL is inlined into the browser bundle (host → host).
       NEXT_PUBLIC_API_URL: http://localhost:${BACKEND_PORT:-8000}
       SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-eo_session_dev}
+      # Shows the login code on the login page (read from the backend's dev
+      # outbox, so only with EMAIL_BACKEND=outbox). Local only: never set this
+      # on Railway.
+      NEXT_PUBLIC_SHOW_DEV_LOGIN_CODE: "true"
       NEXT_TELEMETRY_DISABLED: "1"
       # Polling ensures file-watch events work reliably on macOS and Windows.
       WATCHPACK_POLLING: "true"

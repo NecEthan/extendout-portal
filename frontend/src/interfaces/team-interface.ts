@@ -29,6 +29,8 @@ export interface NewUser {
   email: string;
   role: UserRole;
   name?: string;
+  /** Projects to add them to straight away (ignored for admins). */
+  project_ids?: number[];
 }
 
 /** Body for PATCH /team/{id} (admin only). Only the fields sent change. */

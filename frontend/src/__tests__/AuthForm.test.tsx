@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AuthForm } from "@/components/auth/AuthForm";
-import { lastRequest, respond } from "@/test-utils/mockApi";
+import { lastRequest, respond, respondByUrl } from "@/test-utils/mockApi";
 
 const push = jest.fn();
 jest.mock("next/navigation", () => ({
@@ -98,5 +98,45 @@ describe("AuthForm", () => {
     );
     expect(screen.getByRole("button", { name: "Send code" })).toBeEnabled();
     expect(screen.getByLabelText("Email")).toHaveValue("sam@example.com");
+  });
+});
+
+describe("AuthForm local dev code", () => {
+  const original = process.env.NEXT_PUBLIC_SHOW_DEV_LOGIN_CODE;
+  afterEach(() => {
+    process.env.NEXT_PUBLIC_SHOW_DEV_LOGIN_CODE = original;
+  });
+  beforeEach(() => {
+    respond(401, { detail: "Not authenticated" }); // not logged in yet
+  });
+
+  it("shows the outbox code locally and fills it in", async () => {
+    process.env.NEXT_PUBLIC_SHOW_DEV_LOGIN_CODE = "true";
+    renderForm();
+    respondByUrl({ "/dev/outbox/sam%40example.com": { code: "482913" } });
+    await sendCodeTo("sam@example.com");
+
+    expect(await screen.findByText("482913")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Fill in" }));
+    expect(screen.getByLabelText("Code")).toHaveValue("482913");
+  });
+
+  it("shows nothing when the backend has no outbox (real emails)", async () => {
+    process.env.NEXT_PUBLIC_SHOW_DEV_LOGIN_CODE = "true";
+    renderForm();
+    respondByUrl({}); // every other request, including the outbox: 404
+    await sendCodeTo("sam@example.com");
+
+    await waitFor(() => expect(lastRequest().url).toContain("/dev/outbox/"));
+    expect(screen.queryByText(/Local dev code/)).toBeNull();
+  });
+
+  it("never asks for the code without the local flag", async () => {
+    delete process.env.NEXT_PUBLIC_SHOW_DEV_LOGIN_CODE;
+    renderForm();
+    await sendCodeTo("sam@example.com");
+
+    expect(lastRequest().url).toBe("/auth/request-code");
+    expect(screen.queryByText(/Local dev code/)).toBeNull();
   });
 });

@@ -291,6 +291,65 @@ async def test_create_user_validation(admin_client):
         assert response.status_code == 422, bad
 
 
+async def _membership_ids(db, email: str) -> list[int]:
+    rows = await db.scalars(
+        select(ProjectMember.project_id)
+        .join(User, User.id == ProjectMember.user_id)
+        .where(User.email == email)
+    )
+    return sorted(rows.all())
+
+
+async def test_create_user_with_projects(
+    admin_client, db, make_project, created_emails
+):
+    other = await make_project(member=None)
+    email = f"new+{uuid.uuid4().hex[:8]}@example.com"
+    created_emails.append(email)
+    response = await admin_client.post(
+        "/team",
+        # Duplicates are ignored.
+        json={
+            "email": email,
+            "role": "client",
+            "project_ids": [TEST_PROJECT_ID, other, other],
+        },
+    )
+    assert response.status_code == 201
+    assert sorted(response.json()["project_ids"]) == sorted([TEST_PROJECT_ID, other])
+    assert await _membership_ids(db, email) == sorted([TEST_PROJECT_ID, other])
+
+
+async def test_create_user_with_unknown_project_creates_nothing(
+    admin_client, db, created_emails
+):
+    email = f"new+{uuid.uuid4().hex[:8]}@example.com"
+    created_emails.append(email)
+    response = await admin_client.post(
+        "/team",
+        json={
+            "email": email,
+            "role": "builder",
+            "project_ids": [TEST_PROJECT_ID, UNKNOWN_PROJECT_ID],
+        },
+    )
+    assert response.status_code == 422
+    assert "no longer exists" in response.json()["detail"]
+    assert await db.scalar(select(User.id).where(User.email == email)) is None
+
+
+async def test_create_admin_ignores_projects(admin_client, db, created_emails):
+    email = f"new+{uuid.uuid4().hex[:8]}@example.com"
+    created_emails.append(email)
+    response = await admin_client.post(
+        "/team",
+        json={"email": email, "role": "admin", "project_ids": [TEST_PROJECT_ID]},
+    )
+    assert response.status_code == 201
+    assert response.json()["project_ids"] == []
+    assert await _membership_ids(db, email) == []
+
+
 async def test_non_admin_cannot_create_user(auth_client):
     response = await auth_client.post(
         "/team",

@@ -71,7 +71,12 @@ export default function TeamPage() {
           )
         }
       />
-      {adding && <AddUserForm onDone={() => setAdding(false)} />}
+      {adding && (
+        <AddUserForm
+          projects={projects.data ?? []}
+          onDone={() => setAdding(false)}
+        />
+      )}
       <ErrorAlert message={error} />
       <Card className="mt-4">
         <CardContent>

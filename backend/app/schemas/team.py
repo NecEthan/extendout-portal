@@ -46,11 +46,19 @@ class CreateTeamMemberRequest(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     role: UserRole
     name: str | None = Field(default=None, max_length=200)
+    # Projects to add them to straight away. Ignored for admins, who can
+    # access every project.
+    project_ids: list[int] = Field(default_factory=list, max_length=500)
 
     @field_validator("email")
     @classmethod
     def _normalise(cls, v: str) -> str:
         return normalise_email(v)
+
+    @field_validator("project_ids")
+    @classmethod
+    def _unique(cls, v: list[int]) -> list[int]:
+        return list(dict.fromkeys(v))
 
 
 class TeamMemberUpdateRequest(BaseModel):
